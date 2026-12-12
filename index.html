@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>车干大转盘</title>
+<style>
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body{ min-height:100%; }
+  html{ touch-action:manipulation; -webkit-touch-callout:none; }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+    background:#F6F3ED;
+    color:#3B3833;
+    -webkit-user-select:none; user-select:none;
+    touch-action:manipulation;
+  }
+  .page{ max-width:420px; margin:0 auto; padding:44px 22px 44px; }
+
+  /* ---------- 标题 ---------- */
+  .header{ text-align:center; margin-bottom:32px; }
+  .header h1{ font-size:22px; font-weight:600; letter-spacing:5px; }
+  .header p{ margin-top:9px; font-size:12px; letter-spacing:2px; color:#B5AEA3; }
+
+  /* ---------- 转盘区域 ---------- */
+  .wheel-area{ width:100%; margin-bottom:30px; }
+  .wheel-box{ position:relative; width:280px; height:280px; margin:0 auto; }
+  #wheel{
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    border-radius:50%;
+    border:1px solid #EAE4D9;
+    background:#fff;
+    box-shadow:0 12px 28px rgba(70,55,40,.10);
+  }
+  .pointer{ position:absolute; top:-10px; left:50%; margin-left:-15px; width:30px; height:26px; z-index:3; }
+  .pointer span{ position:absolute; top:0; left:0; width:0; height:0; }
+  .pointer .pw{ border-left:15px solid transparent; border-right:15px solid transparent; border-top:26px solid #fff; }
+  .pointer .pb{ top:3px; left:3px; border-left:12px solid transparent; border-right:12px solid transparent; border-top:21px solid #6F543E; }
+  .center-btn{
+    position:absolute; left:50%; top:50%;
+    width:72px; height:72px; margin:-36px 0 0 -36px;
+    border-radius:50%;
+    background:#fff; border:1px solid #EAE4D9;
+    color:#6F543E;
+    font-size:14px; font-weight:600; letter-spacing:2px; line-height:1.5;
+    box-shadow:0 4px 12px rgba(70,55,40,.10);
+    z-index:4; cursor:pointer; font-family:inherit;
+    -webkit-appearance:none; appearance:none;
+    touch-action:manipulation;
+    -webkit-transition:-webkit-transform .12s ease, box-shadow .12s ease;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .center-btn:active{ -webkit-transform:scale(.95); transform:scale(.95); box-shadow:0 2px 6px rgba(70,55,40,.08); }
+  .center-btn.disabled{ color:#B5AEA3; box-shadow:none; cursor:default; }
+
+  /* 抽奖时滚动的奖品名称 */
+  .rolling-name{ display:none; margin-top:16px; text-align:center; font-size:13px; letter-spacing:1px; color:#3B3833; }
+  .rolling-name.show{ display:block; }
+  .rdot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:7px; vertical-align:1px; background:#EAE4D9; }
+
+  /* 已参与提示 */
+  .drawn-tip{ display:none; margin-top:16px; text-align:center; font-size:11.5px; letter-spacing:.5px; color:#8D867C; }
+  .drawn-tip.show{ display:block; }
+
+  /* ---------- 卡片 ---------- */
+  .card{
+    margin-top:16px;
+    background:#fff;
+    border:1px solid #EAE4D9;
+    border-radius:14px;
+    padding:18px 18px 8px;
+    box-shadow:0 2px 10px rgba(70,55,40,.04);
+  }
+  .tips{ padding-bottom:14px; }
+  .card-title{ font-size:12px; font-weight:600; letter-spacing:3px; color:#8D867C; margin-bottom:14px; }
+
+  .legend-grid{ overflow:hidden; }
+  .legend-item{ float:left; width:50%; margin-bottom:10px; padding-right:12px; font-size:12.5px; color:#3B3833; }
+  .legend-item .dot{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; vertical-align:-1px; }
+  .legend-item .prob{ float:right; font-size:11px; color:#B5AEA3; }
+
+  .tips ul{ list-style:none; }
+  .tips li{ position:relative; padding-left:16px; font-size:12.5px; line-height:2; color:#8D867C; }
+  .tips li:before{ content:''; position:absolute; left:0; top:12px; width:4px; height:4px; border-radius:50%; background:#B5AEA3; }
+
+  /* ---------- 中奖弹窗 ---------- */
+  .modal{
+    position:fixed; top:0; left:0; right:0; bottom:0;
+    z-index:99;
+    display:none;
+    background:rgba(40,34,26,.45);
+  }
+  .modal.show{
+    display:-webkit-box; -webkit-box-align:center; -webkit-box-pack:center;
+    display:flex; align-items:center; justify-content:center;
+    padding:0 24px;
+  }
+  .modal-card{
+    width:100%; max-width:320px;
+    background:#fff; border-radius:16px;
+    padding:30px 24px 18px; text-align:center;
+    -webkit-animation:pop .3s ease-out;
+    animation:pop .3s ease-out;
+  }
+  @-webkit-keyframes pop{ from{ -webkit-transform:scale(.92); opacity:0; } to{ -webkit-transform:scale(1); opacity:1; } }
+  @keyframes pop{ from{ transform:scale(.92); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .modal-title{ font-size:12px; letter-spacing:4px; color:#8D867C; }
+  .prize-dot{
+    width:40px; height:40px; border-radius:50%;
+    margin:20px auto 16px;
+    border:3px solid #fff;
+    box-shadow:0 0 0 1px #EAE4D9;
+  }
+  .prize-name{ font-size:21px; font-weight:600; letter-spacing:1px; }
+  .modal-btn{
+    display:block; width:100%; margin-top:24px; padding:11px;
+    border:none; border-radius:8px;
+    background:#6F543E; color:#fff;
+    font-size:14px; letter-spacing:6px; text-indent:6px;
+    cursor:pointer; font-family:inherit;
+    -webkit-appearance:none; appearance:none;
+    touch-action:manipulation;
+  }
+  .modal-btn:active{ opacity:.85; }
+  .modal-code{
+    margin-top:18px; padding-top:12px;
+    border-top:1px solid #EAE4D9;
+    font-size:10.5px; letter-spacing:.5px; color:#B5AEA3;
+    font-family:"SF Mono",Menlo,Consolas,monospace;
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="header">
+    <h1 id="pageTitle">车干大转盘</h1>
+    <p>猪猪侠特选奖品</p>
+  </header>
+
+  <div class="wheel-area">
+    <div class="wheel-box" id="wheelBox">
+      <div class="pointer"><span class="pw"></span><span class="pb"></span></div>
+      <canvas id="wheel"></canvas>
+      <button class="center-btn" id="startBtn" type="button">开始<br>抽奖</button>
+    </div>
+    <!-- 抽奖时实时显示经过的奖品 -->
+    <p class="rolling-name" id="rollingName"><span class="rdot" id="rollingDot"></span><span id="rollingText"></span></p>
+    <p class="drawn-tip" id="drawnTip"></p>
+  </div>
+
+  <section class="card">
+    <h2 class="card-title">颜色对照</h2>
+    <div class="legend-grid" id="legendGrid"></div>
+  </section>
+
+  <section class="card tips">
+    <h2 class="card-title">温馨提示</h2>
+    <ul>
+      <li>每人仅有一次抽奖机会，参与后不可重复抽奖；</li>
+      <li>只有我本人发出的抽奖才有效，其他任何途径均无效；</li>
+      <li>中奖结果以本页面展示为准，请截图保存领奖凭证；</li>
+      <li>本活动最终解释权归我本人所有。</li>
+    </ul>
+  </section>
+</div>
+
+<!-- 中奖页面 -->
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <p class="modal-title">恭喜获得</p>
+    <div class="prize-dot" id="prizeDot"></div>
+    <p class="prize-name" id="prizeName"></p>
+    <button class="modal-btn" id="closeBtn" type="button">收下</button>
+    <p class="modal-code">抽奖编号 <span id="drawTime">--</span><span id="drawPrize"></span></p>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 奖品配置（权重总和 = 100，扇区角度 = 权重 × 3.6°） ================= */
+  var PRIZES = [
+    { name:'2.88元红包',   weight:25, color:'#C96F4A' },
+    { name:'6.66元红包',   weight:20, color:'#E3CB8A' },
+    { name:'8.88元红包',   weight:15, color:'#9CAF88' },
+    { name:'奶茶一杯',     weight:10, color:'#D98B9C' },
+    { name:'塔斯汀单人餐', weight:10, color:'#7E9BB5' },
+    { name:'给我5块钱',    weight:10, color:'#DFA05C' },
+    { name:'猪猪侠写真照', weight:10, color:'#B48EAD' }
+  ];
+
+  var STORAGE_KEY   = 'lucky_wheel_v2';
+  var SPIN_ROUNDS   = 6;
+  var SPIN_DURATION = 4600;
+
+  var pageTitle    = document.getElementById('pageTitle');
+  var wheelBox     = document.getElementById('wheelBox');
+  var canvas       = document.getElementById('wheel');
+  var startBtn     = document.getElementById('startBtn');
+  var rollingName  = document.getElementById('rollingName');
+  var rollingDot   = document.getElementById('rollingDot');
+  var rollingText  = document.getElementById('rollingText');
+  var drawnTip     = document.getElementById('drawnTip');
+  var legendGrid   = document.getElementById('legendGrid');
+  var modal        = document.getElementById('modal');
+  var prizeDot     = document.getElementById('prizeDot');
+  var prizeName    = document.getElementById('prizeName');
+  var closeBtn     = document.getElementById('closeBtn');
+  var drawTimeEl   = document.getElementById('drawTime');
+  var drawPrizeEl  = document.getElementById('drawPrize');
+
+  var rotation = 0;
+  var spinning = false;
+  var lastRollingIdx = -1;
+
+  /* ================= 计算某个奖品的扇区起始角度和跨度（单位：度） ================= */
+  function sectorOf(idx){
+    var start = 0, k;
+    for (k = 0; k < idx; k++) start += PRIZES[k].weight * 3.6;
+    return { start: start, angle: PRIZES[idx].weight * 3.6 };
+  }
+
+  /* ================= 当前指针指向的奖品索引 ================= */
+  function prizeAtPointer(){
+    var mod = ((rotation % 360) + 360) % 360;
+    var pointerAngle = (360 - mod) % 360;
+    var start = 0, k;
+    for (k = 0; k < PRIZES.length; k++) {
+      var angle = PRIZES[k].weight * 3.6;
+      if (pointerAngle >= start && pointerAngle < start + angle) return k;
+      start += angle;
+    }
+    return PRIZES.length - 1;
+  }
+
+  /* ================= 颜色对照表 ================= */
+  var legendHtml = '';
+  for (var i = 0; i < PRIZES.length; i++) {
+    legendHtml += '<div class="legend-item">' +
+      '<span class="dot" style="background:' + PRIZES[i].color + '"></span>' +
+      '<span>' + PRIZES[i].name + '</span>' +
+      '<span class="prob">' + PRIZES[i].weight + '%</span>' +
+      '</div>';
+  }
+  legendGrid.innerHTML = legendHtml;
+
+  /* ================= 尺寸：JS 计算，保证转盘为正方形 ================= */
+  function layoutWheel(){
+    var area  = wheelBox.parentNode;
+    var avail = area.clientWidth || 300;
+    var size  = Math.min(avail, 300);
+    wheelBox.style.width  = size + 'px';
+    wheelBox.style.height = size + 'px';
+    drawWheel();
+  }
+
+  /* ================= 绘制转盘：扇区角度与概率成正比 ================= */
+  var drawRetry = 0;
+  function drawWheel(){
+    var size = canvas.clientWidth;
+    if (!size) {
+      if (drawRetry < 5) { drawRetry++; setTimeout(drawWheel, 80); }
+      return;
+    }
+    drawRetry = 0;
+
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width  = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    var ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    var c = size / 2;
+    var r = c - 1;
+    var toRad = Math.PI / 180;
+    var j, startDeg, angleDeg;
+
+    startDeg = 0;
+    for (j = 0; j < PRIZES.length; j++) {
+      angleDeg = PRIZES[j].weight * 3.6;
+      ctx.beginPath();
+      ctx.moveTo(c, c);
+      ctx.arc(c, c, r, -Math.PI / 2 + startDeg * toRad, -Math.PI / 2 + (startDeg + angleDeg) * toRad);
+      ctx.closePath();
+      ctx.fillStyle = PRIZES[j].color;
+      ctx.fill();
+      startDeg += angleDeg;
+    }
+
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.lineWidth = 1.5;
+    startDeg = 0;
+    for (j = 0; j < PRIZES.length; j++) {
+      var a = -Math.PI / 2 + startDeg * toRad;
+      ctx.beginPath();
+      ctx.moveTo(c, c);
+      ctx.lineTo(c + r * Math.cos(a), c + r * Math.sin(a));
+      ctx.stroke();
+      startDeg += PRIZES[j].weight * 3.6;
+    }
+  }
+
+  function setRotation(deg){
+    canvas.style.webkitTransform = 'rotate(' + deg + 'deg)';
+    canvas.style.transform       = 'rotate(' + deg + 'deg)';
+  }
+
+  /* ================= 按权重随机 ================= */
+  function pickPrize(){
+    var total = 0, r, k;
+    for (k = 0; k < PRIZES.length; k++) total += PRIZES[k].weight;
+    r = Math.random() * total;
+    for (k = 0; k < PRIZES.length; k++) {
+      r -= PRIZES[k].weight;
+      if (r < 0) return k;
+    }
+    return PRIZES.length - 1;
+  }
+
+  /* ================= 时间编号（精确到秒） ================= */
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+  function formatTime(d){
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+           pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+
+  /* ================= 防重复抽奖 ================= */
+  function getRecord(){
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); }
+    catch(e){ return null; }
+  }
+  function saveRecord(idx, timeStr){
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ idx: idx, time: timeStr, ts: Date.now() }));
+    } catch(e){}
+  }
+  function showDrawnState(rec){
+    startBtn.className = 'center-btn disabled';
+    startBtn.textContent = '已参与';
+
+    var txt = '你已参与过抽奖';
+    if (rec && typeof rec.idx === 'number' && PRIZES[rec.idx]) {
+      txt = '你已抽中「' + PRIZES[rec.idx].name + '」';
+    }
+    if (rec && rec.time) txt += ' · 编号 ' + rec.time;
+    drawnTip.textContent = txt;
+    drawnTip.className = 'drawn-tip show';
+  }
+
+  /* ================= 抽奖主流程 ================= */
+  function startDraw(){
+    if (spinning) return;
+    var rec = getRecord();
+    if (rec) { showDrawnState(rec); return; }
+
+    spinning = true;
+    startBtn.className = 'center-btn disabled';
+    startBtn.textContent = '抽奖中';
+
+    drawnTip.className = 'drawn-tip';
+    rollingName.className = 'rolling-name show';
+    lastRollingIdx = -1;
+
+    var idx = pickPrize();
+    var sec = sectorOf(idx);
+    var jitter = (Math.random() - 0.5) * sec.angle * 0.6;
+    var targetCenter = sec.start + sec.angle / 2 + jitter;
+
+    var currentMod = ((rotation % 360) + 360) % 360;
+    var desiredMod = ((360 - (targetCenter % 360)) % 360 + 360) % 360;
+    var delta = desiredMod - currentMod;
+    delta = ((delta % 360) + 360) % 360;
+
+    var totalAngle = SPIN_ROUNDS * 360 + delta;
+    var startRot   = rotation;
+    var startTime  = performance.now();
+
+    function frame(now){
+      var t = Math.min(1, (now - startTime) / SPIN_DURATION);
+      var eased = 1 - Math.pow(1 - t, 4);
+      rotation = startRot + totalAngle * eased;
+      setRotation(rotation);
+
+      var pIdx = prizeAtPointer();
+      if (pIdx !== lastRollingIdx) {
+        lastRollingIdx = pIdx;
+        rollingDot.style.background = PRIZES[pIdx].color;
+        rollingText.textContent = PRIZES[pIdx].name;
+      }
+
+      if (t < 1) {
+        window.requestAnimationFrame(frame);
+      } else {
+        rotation = startRot + totalAngle;
+        setRotation(rotation);
+        finishDraw(idx);
+      }
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  function finishDraw(idx){
+    var timeStr = formatTime(new Date());
+    saveRecord(idx, timeStr);
+    spinning = false;
+    rollingName.className = 'rolling-name';
+
+    var p = PRIZES[idx];
+    prizeDot.style.background = p.color;
+    prizeName.textContent = p.name;
+    drawTimeEl.textContent  = timeStr;
+    drawPrizeEl.textContent = ' · ' + p.name;
+    modal.className = 'modal show';
+
+    showDrawnState(getRecord() || { idx: idx, time: timeStr });
+  }
+
+  /* ================= 事件绑定 ================= */
+  startBtn.addEventListener('click', startDraw);
+  closeBtn.addEventListener('click', function(){ modal.className = 'modal'; });
+  modal.addEventListener('click', function(e){ if (e.target === modal) modal.className = 'modal'; });
+
+  window.addEventListener('resize', layoutWheel);
+  window.addEventListener('load', layoutWheel);
+
+  /* ===== 隐藏功能：快速连点标题 5 次，清除记录并刷新重抽 ===== */
+  var tapCount = 0, tapTimer = null;
+
+  function handleTitleTap(e){
+    if (e && e.preventDefault) { try { e.preventDefault(); } catch(err){} }
+    tapCount++;
+    if (tapTimer) clearTimeout(tapTimer);
+    tapTimer = setTimeout(function(){ tapCount = 0; }, 800);
+    if (tapCount >= 5) {
+      tapCount = 0;
+      try { localStorage.removeItem(STORAGE_KEY); } catch(err){}
+      location.reload();
+    }
+  }
+
+  if ('ontouchend' in window) {
+    pageTitle.addEventListener('touchend', handleTitleTap, false);
+  } else {
+    pageTitle.addEventListener('click', handleTitleTap, false);
+  }
+
+  document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+  document.addEventListener('dblclick', function(e){ e.preventDefault(); });
+
+  /* ================= 初始化 ================= */
+  layoutWheel();
+  var savedRec = getRecord();
+  if (savedRec) showDrawnState(savedRec);
+})();
+</script>
+</body>
+</html>
